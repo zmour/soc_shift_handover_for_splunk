@@ -1,0 +1,390 @@
+<dashboard version="2" theme="dark">
+    <label>Handover</label>
+    <description>The summary writes itself. Add your notes, then give the shift. The next analyst accepts it.</description>
+    <definition><![CDATA[
+{
+  "title": "Handover",
+  "description": "The summary writes itself. Add your notes, then give the shift. The next analyst accepts it.",
+  "visualizations": {
+    "viz_01": {
+      "type": "splunk.image",
+      "options": {
+        "src": "/static/app/soc_shift_handover_for_splunk/tabs/overview_off.svg",
+        "preserveAspectRatio": true
+      },
+      "eventHandlers": [
+        {
+          "type": "drilldown.customUrl",
+          "options": {
+            "url": "/app/soc_shift_handover_for_splunk/overview",
+            "newTab": false
+          }
+        }
+      ]
+    },
+    "viz_02": {
+      "type": "splunk.image",
+      "options": {
+        "src": "/static/app/soc_shift_handover_for_splunk/tabs/handover_on.svg",
+        "preserveAspectRatio": true
+      },
+      "eventHandlers": [
+        {
+          "type": "drilldown.customUrl",
+          "options": {
+            "url": "/app/soc_shift_handover_for_splunk/handover",
+            "newTab": false
+          }
+        }
+      ]
+    },
+    "viz_03": {
+      "type": "splunk.image",
+      "options": {
+        "src": "/static/app/soc_shift_handover_for_splunk/tabs/log_off.svg",
+        "preserveAspectRatio": true
+      },
+      "eventHandlers": [
+        {
+          "type": "drilldown.customUrl",
+          "options": {
+            "url": "/app/soc_shift_handover_for_splunk/log",
+            "newTab": false
+          }
+        }
+      ]
+    },
+    "viz_04": {
+      "type": "splunk.image",
+      "options": {
+        "src": "/static/app/soc_shift_handover_for_splunk/tabs/guide_off.svg",
+        "preserveAspectRatio": true
+      },
+      "eventHandlers": [
+        {
+          "type": "drilldown.customUrl",
+          "options": {
+            "url": "/app/soc_shift_handover_for_splunk/guide",
+            "newTab": false
+          }
+        }
+      ]
+    },
+    "viz_05": {
+      "type": "splunk.rectangle",
+      "options": {
+        "fillColor": "#171A20",
+        "strokeColor": "#2A2F38",
+        "rx": 10
+      }
+    },
+    "viz_06": {
+      "type": "splunk.image",
+      "options": {
+        "src": "/static/app/soc_shift_handover_for_splunk/icons/app_swap.svg",
+        "preserveAspectRatio": true
+      }
+    },
+    "viz_07": {
+      "type": "splunk.markdown",
+      "options": {
+        "markdown": "## Handover\nThe summary writes itself. Add your notes, then give the shift. The next analyst accepts it.",
+        "fontColor": "#E6E9EE",
+        "backgroundColor": "transparent",
+        "fontSize": "default"
+      }
+    },
+    "viz_08": {
+      "type": "splunk.table",
+      "options": {
+        "backgroundColor": "#171A20",
+        "tableFormat": {
+          "rowBackgroundColors": "> table | seriesByIndex(0) | pick(rowBg)",
+          "headerBackgroundColor": "#1F242D",
+          "headerColor": "#E6E9EE"
+        },
+        "columnFormat": {
+          "Result": {
+            "width": 330
+          },
+          "Shift": {
+            "width": 190
+          },
+          "Note": {
+            "width": 420
+          },
+          "Watch": {
+            "width": 380
+          }
+        },
+        "count": 10,
+        "showInternalFields": false,
+        "font": "proportional"
+      },
+      "dataSources": {
+        "primary": "save"
+      },
+      "title": "Result of the form above",
+      "description": "Keep Dry run to check, then choose Apply and Submit",
+      "context": {
+        "rowBg": [
+          "#171A20",
+          "#1A1E25"
+        ]
+      }
+    },
+    "viz_09": {
+      "type": "splunk.table",
+      "options": {
+        "backgroundColor": "#171A20",
+        "tableFormat": {
+          "rowBackgroundColors": "> table | seriesByIndex(0) | pick(rowBg)",
+          "headerBackgroundColor": "#1F242D",
+          "headerColor": "#E6E9EE"
+        },
+        "columnFormat": {
+          "Summary": {
+            "width": 1330
+          }
+        },
+        "count": 10,
+        "showInternalFields": false,
+        "font": "proportional"
+      },
+      "dataSources": {
+        "primary": "summary"
+      },
+      "title": "Summary of the shift",
+      "description": "Copy it into your ticket or your chat",
+      "context": {
+        "rowBg": [
+          "#171A20",
+          "#1A1E25"
+        ]
+      }
+    }
+  },
+  "dataSources": {
+    "save": {
+      "type": "ds.search",
+      "name": "save",
+      "options": {
+        "query": "| makeresults\n| `sh_shift`\n| eval id=if($p_id|s$=\"-\" OR $p_id|s$=\"\",id,trim($p_id|s$)), note=if($p_note|s$=\"-\",\"\",$p_note|s$), watch=if($p_watch|s$=\"-\",\"\",$p_watch|s$), me=$env:user|s$\n| lookup sh_log _key AS id OUTPUT given_by AS g note AS n0 watch AS w0 open AS o0 late AS l0 accepted_by AS a0 updated AS u0\n| appendcols\n    [| inputlookup sh_open\n    | eval target_h=`sh_target`, x=if((now()-first)/3600>target_h,1,0)\n    | stats count as open sum(x) as late ]\n| eval problem=case($p_action|s$=\"give\" AND note=\"\",\"Write a note for the next shift\",$p_action|s$=\"give\" AND isnotnull(a0),\"This shift is already accepted by \".a0,$p_action|s$=\"accept\" AND isnull(g),\"No handover for this shift: \".id,$p_action|s$=\"accept\" AND g=me,\"The analyst who gives the shift cannot accept it\",$p_action|s$=\"accept\" AND isnotnull(a0),\"Already accepted by \".a0)\n| eval given_by=if($p_action|s$=\"give\",me,g), note=if($p_action|s$=\"give\",note,n0), watch=if($p_action|s$=\"give\",watch,w0), open=if($p_action|s$=\"give\",coalesce(open,0),o0), late=if($p_action|s$=\"give\",coalesce(late,0),l0), updated=if($p_action|s$=\"give\",now(),u0), accepted_by=if($p_action|s$=\"accept\",me,null()), accepted=if($p_action|s$=\"accept\",now(),null())\n| appendpipe\n    [ where isnull(problem) AND $p_mode|s$=\"apply\"\n    | eval k=id\n    | table k id note watch open late given_by accepted_by accepted updated\n    | outputlookup append=true key_field=k sh_log\n    | where false() ]\n| eval result=case(isnotnull(problem),\"Not saved: \".problem,$p_mode|s$=\"apply\",\"Saved\",true(),\"Dry run: nothing was written. Choose Apply, then Submit\")\n| table result id given_by accepted_by open late note watch\n| rename result AS \"Result\", id AS \"Shift\", given_by AS \"Given by\", accepted_by AS \"Accepted by\", open AS \"Open\", late AS \"Late\", note AS \"Note\", watch AS \"Watch\"",
+        "queryParameters": {
+          "earliest": "-24h@h",
+          "latest": "now"
+        }
+      }
+    },
+    "summary": {
+      "type": "ds.search",
+      "name": "summary",
+      "options": {
+        "query": "| inputlookup sh_open\n| eval age_h=round((now()-first)/3600,1), target_h=`sh_target`, use=round(100*age_h/target_h), late=if(age_h>target_h,\"Late\",\"In time\"), flag=case(age_h>target_h,2,use>60,1,true(),0)\n| sort 0 - flag, - use\n| eval line=if(flag=2,\"LATE  \",\"\").\"[\".upper(urgency).\"] \".rule.\" - \".if(owner=\"-\",\"no owner\",owner).\", \".status.\", open for \".age_h.\" h\"\n| appendpipe\n    [ stats count as n sum(eval(if(flag=2,1,0))) as l sum(eval(if(owner=\"-\",1,0))) as u\n    | eval line=n.\" open findings, \".l.\" late, \".u.\" without owner\", flag=9 ]\n| sort 25 - flag\n| table line\n| rename line AS \"Summary\"",
+        "queryParameters": {
+          "earliest": "-24h@h",
+          "latest": "now"
+        }
+      }
+    }
+  },
+  "inputs": {
+    "in_action": {
+      "type": "input.dropdown",
+      "title": "Action",
+      "options": {
+        "token": "p_action",
+        "defaultValue": "give",
+        "items": [
+          {
+            "label": "Give the shift",
+            "value": "give"
+          },
+          {
+            "label": "Accept the shift",
+            "value": "accept"
+          }
+        ]
+      }
+    },
+    "in_id": {
+      "type": "input.text",
+      "title": "Shift (empty: current one)",
+      "options": {
+        "token": "p_id",
+        "defaultValue": "-"
+      }
+    },
+    "in_note": {
+      "type": "input.text",
+      "title": "Notes",
+      "options": {
+        "token": "p_note",
+        "defaultValue": "-"
+      }
+    },
+    "in_watch": {
+      "type": "input.text",
+      "title": "To watch",
+      "options": {
+        "token": "p_watch",
+        "defaultValue": "-"
+      }
+    },
+    "in_mode": {
+      "type": "input.dropdown",
+      "title": "Mode",
+      "options": {
+        "token": "p_mode",
+        "defaultValue": "dry",
+        "items": [
+          {
+            "label": "Dry run",
+            "value": "dry"
+          },
+          {
+            "label": "Apply",
+            "value": "apply"
+          }
+        ]
+      }
+    }
+  },
+  "defaults": {
+    "tokens": {
+      "default": {
+        "p_action": {
+          "value": "give"
+        },
+        "p_id": {
+          "value": "-"
+        },
+        "p_note": {
+          "value": "-"
+        },
+        "p_watch": {
+          "value": "-"
+        },
+        "p_mode": {
+          "value": "dry"
+        }
+      }
+    }
+  },
+  "layout": {
+    "type": "absolute",
+    "options": {
+      "width": 1440,
+      "height": 824,
+      "display": "auto",
+      "backgroundColor": "#0E1014",
+      "showTitleAndDescription": false,
+      "submitButton": true,
+      "submitOnDashboardLoad": true
+    },
+    "structure": [
+      {
+        "item": "viz_01",
+        "type": "block",
+        "position": {
+          "x": 20,
+          "y": 14,
+          "w": 86,
+          "h": 40
+        }
+      },
+      {
+        "item": "viz_02",
+        "type": "block",
+        "position": {
+          "x": 114,
+          "y": 14,
+          "w": 126,
+          "h": 40
+        }
+      },
+      {
+        "item": "viz_03",
+        "type": "block",
+        "position": {
+          "x": 248,
+          "y": 14,
+          "w": 86,
+          "h": 40
+        }
+      },
+      {
+        "item": "viz_04",
+        "type": "block",
+        "position": {
+          "x": 342,
+          "y": 14,
+          "w": 102,
+          "h": 40
+        }
+      },
+      {
+        "item": "viz_05",
+        "type": "block",
+        "position": {
+          "x": 20,
+          "y": 66,
+          "w": 1400,
+          "h": 84
+        }
+      },
+      {
+        "item": "viz_06",
+        "type": "block",
+        "position": {
+          "x": 36,
+          "y": 80,
+          "w": 56,
+          "h": 56
+        }
+      },
+      {
+        "item": "viz_07",
+        "type": "block",
+        "position": {
+          "x": 104,
+          "y": 72,
+          "w": 1290,
+          "h": 74
+        }
+      },
+      {
+        "item": "viz_08",
+        "type": "block",
+        "position": {
+          "x": 20,
+          "y": 166,
+          "w": 1400,
+          "h": 190
+        }
+      },
+      {
+        "item": "viz_09",
+        "type": "block",
+        "position": {
+          "x": 20,
+          "y": 370,
+          "w": 1400,
+          "h": 420
+        }
+      }
+    ],
+    "globalInputs": [
+      "in_action",
+      "in_id",
+      "in_note",
+      "in_watch",
+      "in_mode"
+    ]
+  }
+}
+    ]]></definition>
+    <meta type="hiddenElements"><![CDATA[
+{"hideEdit": false, "hideOpenInSearch": false, "hideExport": false}
+    ]]></meta>
+</dashboard>
